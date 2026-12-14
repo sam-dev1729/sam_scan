@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
+
 import 'edge_detection.dart';
 import 'enhance.dart';
 import 'geometry.dart';
@@ -32,6 +34,11 @@ class ScanResult {
 /// Everything runs on plain pixel buffers; there is no dependency on Google
 /// services, native libraries or platform channels, so the same logic works on
 /// every device.
+///
+/// [processBytes] and [processToPng] run the pixel pipeline on a background
+/// isolate through Flutter's `compute`, so the UI stays responsive for large
+/// photos. On the web, where isolates do not exist, the work runs on the main
+/// isolate.
 class DocumentScanner {
   /// Creates a scanner with the given defaults.
   const DocumentScanner({
@@ -49,36 +56,51 @@ class DocumentScanner {
   /// Filter applied when the caller does not pass one.
   final ScanFilter defaultFilter;
 
-  /// Processes a raw image.
+  /// Processes a raw image synchronously on the calling isolate.
   ///
-  /// [manualQuad] overrides edge detection when the user adjusted the corners
-  /// by hand. [filter] overrides [defaultFilter] for this call.
+  /// Use [processBytes] instead when the input is encoded data or when the
+  /// work should stay off the UI isolate. [manualQuad] overrides edge
+  /// detection when the user adjusted the corners by hand. [filter] overrides
+  /// [defaultFilter] for this call.
   ScanResult processImage(
     ScanImage source, {
     DocumentQuad? manualQuad,
     ScanFilter? filter,
   }) {
-    final quad = manualQuad ?? detectDocumentQuad(source, options: edgeOptions);
-    final detected = manualQuad != null ||
-        !_isSameQuad(quad, DocumentQuad.fullImage(source));
-    final warped =
-        warpPerspective(source, quad, maxDimension: maxOutputDimension);
-    final enhanced = enhanceImage(warped, filter ?? defaultFilter);
-    return ScanResult(
-      image: enhanced,
-      quad: quad,
-      edgesDetected: detected,
+    return _process(
+      _ProcessRequest(
+        source: source,
+        manualQuad: manualQuad,
+        filter: filter,
+        edgeOptions: edgeOptions,
+        maxOutputDimension: maxOutputDimension,
+        defaultFilter: defaultFilter,
+      ),
     );
   }
 
-  /// Decodes [input] (JPEG, PNG, ...) and processes it.
+  /// Decodes [input] (JPEG, PNG, ...) and processes it on a background
+  /// isolate.
+  ///
+  /// The decode and encode steps stay on the calling isolate because they use
+  /// the Flutter engine; only the pixel work is moved off it.
   Future<ScanResult> processBytes(
     Uint8List input, {
     DocumentQuad? manualQuad,
     ScanFilter? filter,
   }) async {
     final source = await decodeScanImage(input);
-    return processImage(source, manualQuad: manualQuad, filter: filter);
+    return compute(
+      _processInBackground,
+      _ProcessRequest(
+        source: source,
+        manualQuad: manualQuad,
+        filter: filter,
+        edgeOptions: edgeOptions,
+        maxOutputDimension: maxOutputDimension,
+        defaultFilter: defaultFilter,
+      ),
+    );
   }
 
   /// Decodes [input], processes it and returns a PNG.
@@ -94,12 +116,51 @@ class DocumentScanner {
     );
     return encodePng(result.image);
   }
+}
 
-  /// Whether both quads have the same corners, within rounding distance.
-  bool _isSameQuad(DocumentQuad a, DocumentQuad b) {
-    for (var i = 0; i < 4; i++) {
-      if (a.corners[i].distanceTo(b.corners[i]) > 1.5) return false;
-    }
-    return true;
+/// The data needed to process one image on a background isolate.
+class _ProcessRequest {
+  const _ProcessRequest({
+    required this.source,
+    required this.manualQuad,
+    required this.filter,
+    required this.edgeOptions,
+    required this.maxOutputDimension,
+    required this.defaultFilter,
+  });
+
+  final ScanImage source;
+  final DocumentQuad? manualQuad;
+  final ScanFilter? filter;
+  final EdgeDetectionOptions edgeOptions;
+  final int maxOutputDimension;
+  final ScanFilter defaultFilter;
+}
+
+/// Entry point for `compute`; must be a top-level function.
+ScanResult _processInBackground(_ProcessRequest request) => _process(request);
+
+/// Runs detect, flatten and enhance for one request.
+ScanResult _process(_ProcessRequest request) {
+  final source = request.source;
+  final quad = request.manualQuad ??
+      detectDocumentQuad(source, options: request.edgeOptions);
+  final detected = request.manualQuad != null ||
+      !_isSameQuad(quad, DocumentQuad.fullImage(source));
+  final warped = warpPerspective(
+    source,
+    quad,
+    maxDimension: request.maxOutputDimension,
+  );
+  final enhanced =
+      enhanceImage(warped, request.filter ?? request.defaultFilter);
+  return ScanResult(image: enhanced, quad: quad, edgesDetected: detected);
+}
+
+/// Whether both quads have the same corners, within rounding distance.
+bool _isSameQuad(DocumentQuad a, DocumentQuad b) {
+  for (var i = 0; i < 4; i++) {
+    if (a.corners[i].distanceTo(b.corners[i]) > 1.5) return false;
   }
+  return true;
 }

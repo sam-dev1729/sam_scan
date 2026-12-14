@@ -59,7 +59,9 @@ if (picked != null) {
 ```
 
 The same call works for a photo from the gallery; the scanner treats both the
-same way.
+same way. The pixel work runs on a background isolate through Flutter's
+`compute`, so a large photo does not freeze the UI (on the web, where isolates
+do not exist, it runs on the main isolate).
 
 ### Filter per document type
 
