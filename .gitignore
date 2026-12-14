@@ -1,0 +1,10 @@
+.dart_tool/
+.packages
+build/
+.pub-cache/
+.pub/
+flutter_*.log
+*.iml
+.idea/
+
+pubspec.lock
