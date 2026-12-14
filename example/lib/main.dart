@@ -1,6 +1,7 @@
-import 'package:sam_scan/sam_scan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:sam_scan/sam_scan.dart';
 
 void main() => runApp(const ExampleApp());
 
@@ -48,6 +49,26 @@ class _ScannerPageState extends State<ScannerPage> {
     await _process();
   }
 
+  /// Picks a photo with the system picker or the camera and scans it.
+  Future<void> _pick(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(source: source);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _input = bytes;
+        _output = null;
+      });
+      await _process();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not pick the photo: $error')),
+      );
+    }
+  }
+
   Future<void> _process() async {
     final input = _input;
     if (input == null) return;
@@ -84,6 +105,26 @@ class _ScannerPageState extends State<ScannerPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _pick(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Gallery'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _pick(ImageSource.camera),
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('Camera'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             children: [
