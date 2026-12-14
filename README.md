@@ -1,4 +1,4 @@
-# docscanner_kit
+# sam_scan
 
 Dependency-free document scanning for Flutter: detects the page in a photo,
 flattens its perspective, removes shadows and improves the image.
@@ -12,7 +12,7 @@ through `dart:ui`, which ships with every Flutter engine.
 1. **Detect** the document area in a photo.
 2. **Flatten** the perspective into a straight page.
 3. **Enhance** the page: removes uneven lighting and shadows, stretches
-   contrast, and offers three looks â€” enhanced colour, grayscale and
+   contrast, and offers three looks Ã¢â‚¬â€ enhanced colour, grayscale and
    black-and-white for text.
 
 If no convincing page is found, the whole photo is used and the contrast step
@@ -23,13 +23,13 @@ corner adjustment.
 
 ```yaml
 dependencies:
-  docscanner_kit: ^0.1.0
+  sam_scan: ^0.1.0
 ```
 
 ## Quick start
 
 ```dart
-import 'package:docscanner_kit/docscanner_kit.dart';
+import 'package:sam_scan/sam_scan.dart';
 
 final scanner = const DocumentScanner();
 
@@ -115,4 +115,4 @@ A small runnable example with a bundled sample photo lives in
 
 ## License
 
-MIT â€” see [LICENSE](LICENSE).
+MIT Ã¢â‚¬â€ see [LICENSE](LICENSE).

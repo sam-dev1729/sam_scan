@@ -1,11 +1,11 @@
-name: docscanner_kit
+name: sam_scan
 description: >-
   Dependency-free document scanning for Flutter: detects the page in a photo,
   flattens perspective, removes shadows and enhances the image.
 version: 0.1.0
 
-repository: https://github.com/sam-dev1729/docscanner_kit
-issue_tracker: https://github.com/sam-dev1729/docscanner_kit/issues
+repository: https://github.com/sam-dev1729/sam_scan
+issue_tracker: https://github.com/sam-dev1729/sam_scan/issues
 
 topics:
   - scanner

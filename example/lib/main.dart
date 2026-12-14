@@ -1,4 +1,4 @@
-import 'package:docscanner_kit/docscanner_kit.dart';
+import 'package:sam_scan/sam_scan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,7 +12,7 @@ class ExampleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'docscanner_kit example',
+      title: 'sam_scan example',
       theme: ThemeData(colorSchemeSeed: Colors.teal),
       home: const ScannerPage(),
     );
@@ -80,7 +80,7 @@ class _ScannerPageState extends State<ScannerPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('docscanner_kit')),
+      appBar: AppBar(title: const Text('sam_scan')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
