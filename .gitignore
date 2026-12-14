@@ -8,3 +8,5 @@ flutter_*.log
 .idea/
 
 pubspec.lock
+
+.vscode/

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:doc_scanner_kit/doc_scanner_kit.dart';
+import 'package:docscanner_kit/docscanner_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'synthetic.dart';

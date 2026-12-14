@@ -1,5 +1,5 @@
-name: doc_scanner_kit_example
-description: Example app for doc_scanner_kit.
+name: docscanner_kit_example
+description: Example app for docscanner_kit.
 publish_to: none
 version: 1.0.0
 
@@ -10,7 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  doc_scanner_kit:
+  docscanner_kit:
     path: ../
 
 dev_dependencies:
