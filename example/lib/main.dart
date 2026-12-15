@@ -76,10 +76,10 @@ class _ScannerPageState extends State<ScannerPage> {
     try {
       const scanner = DocumentScanner();
       final result = await scanner.processBytes(input, filter: _filter);
-      final png = await encodePng(result.image);
+      final encoded = await scanner.encodeImage(result.image, filter: _filter);
       if (!mounted) return;
       setState(() {
-        _output = png;
+        _output = encoded;
         _edgesDetected = result.edgesDetected;
       });
     } finally {
@@ -149,6 +149,13 @@ class _ScannerPageState extends State<ScannerPage> {
           _Preview(title: 'Input', bytes: _input),
           const SizedBox(height: 16),
           _Preview(title: 'Output', bytes: _output),
+          if (!_busy && _output != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Output size: ${(_output!.length / 1024).toStringAsFixed(1)} KB',
+              ),
+            ),
         ],
       ),
     );

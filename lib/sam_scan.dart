@@ -9,5 +9,6 @@ export 'src/edge_detection.dart';
 export 'src/enhance.dart';
 export 'src/geometry.dart';
 export 'src/image_codec.dart';
+export 'src/jpeg_encoder.dart';
 export 'src/perspective.dart';
 export 'src/scan_image.dart';

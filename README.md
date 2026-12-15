@@ -5,15 +5,18 @@ flattens its perspective, removes shadows and improves the image.
 
 No Google services, no native libraries, no third-party packages. The whole
 pipeline runs on plain RGBA buffers in Dart; only decoding and PNG encoding go
-through `dart:ui`, which ships with every Flutter engine.
+through `dart:ui`, which ships with every Flutter engine. JPEG output is
+produced by a small encoder written in pure Dart.
 
 ## What it does
 
 1. **Detect** the document area in a photo.
 2. **Flatten** the perspective into a straight page.
 3. **Enhance** the page: removes uneven lighting and shadows, stretches
-   contrast, and offers three looks Ã¢â‚¬â€ enhanced colour, grayscale and
+   contrast, and offers three looks — enhanced colour, grayscale and
    black-and-white for text.
+4. **Encode** a compact result: JPEG out of the box, PNG when losslessness is
+   the better trade-off.
 
 If no convincing page is found, the whole photo is used and the contrast step
 still runs. The result reports `edgesDetected: false` so the UI can offer manual
@@ -23,7 +26,7 @@ corner adjustment.
 
 ```yaml
 dependencies:
-  sam_scan: ^0.1.0
+  sam_scan: ^0.2.0
 ```
 
 ## Quick start
@@ -33,8 +36,9 @@ import 'package:sam_scan/sam_scan.dart';
 
 final scanner = const DocumentScanner();
 
-// One call does detect + flatten + enhance.
-final png = await scanner.processToPng(photoBytes);
+// One call does detect + flatten + enhance + encode.
+final bytes = await scanner.processToBytes(photoBytes);
+// `bytes` is a JPEG by default.
 ```
 
 ### Picking a photo from the gallery or the camera
@@ -53,31 +57,50 @@ if (picked != null) {
     maxOutputDimension: 2000,
     defaultFilter: ScanFilter.enhancedColor,
   );
-  final png = await scanner.processToPng(photoBytes);
-  // Upload `png` to your backend.
+  final bytes = await scanner.processToBytes(photoBytes);
+  // Upload `bytes` to your backend.
 }
 ```
 
 The same call works for a photo from the gallery; the scanner treats both the
-same way. The pixel work runs on a background isolate through Flutter's
-`compute`, so a large photo does not freeze the UI (on the web, where isolates
-do not exist, it runs on the main isolate).
+same way. The pixel work and JPEG encoding run on a background isolate through
+Flutter's `compute`, so a large photo does not freeze the UI (on the web, where
+isolates do not exist, it runs on the main isolate).
 
-### Filter per document type
+### Output format and size
+
+`processToBytes` uses `ScanOutputFormat.auto` by default:
+
+- `enhancedColor` and `grayscale` → **JPEG** (quality 85 by default).
+- `blackWhite` → **PNG**, because a binary page compresses far better
+  losslessly.
 
 ```dart
-final textPng = await scanner.processToPng(
+// Lossless PNG:
+final png = await scanner.processToBytes(
+  photoBytes,
+  format: ScanOutputFormat.png,
+);
+
+// Smaller or larger JPEG:
+final small = await scanner.processToBytes(photoBytes, quality: 75);
+
+// Text page, auto picks PNG:
+final text = await scanner.processToBytes(
   photoBytes,
   filter: ScanFilter.blackWhite,
 );
 ```
+
+On a 900x1200 sample page the scan is about 253 KB as PNG and about 82 KB as
+JPEG at quality 85 (~42 dB PSNR). A black-and-white scan is about 8 KB as PNG.
 
 ### Step by step (for a preview or corner editor)
 
 ```dart
 final source = await decodeScanImage(photoBytes);
 final result = scanner.processImage(source);
-final png = await encodePng(result.image);
+final bytes = await scanner.encodeImage(result.image, filter: ScanFilter.enhancedColor);
 
 // The user dragged the corners: pass them in to skip detection.
 const manual = DocumentQuad(
@@ -93,20 +116,21 @@ final adjusted = scanner.processImage(source, manualQuad: manual);
 
 | Type | Purpose |
 | --- | --- |
-| `DocumentScanner` | Entry point: `processImage`, `processBytes`, `processToPng` |
+| `DocumentScanner` | Entry point: `processImage`, `processBytes`, `processToBytes`, `encodeImage`, `processToPng` |
 | `ScanResult` | Output image, detected quad and `edgesDetected` flag |
 | `ScanFilter` | `enhancedColor`, `grayscale`, `blackWhite` |
+| `ScanOutputFormat` | `auto`, `png`, `jpeg` |
 | `DocumentQuad` / `ScanPoint` | Document corners, in image coordinates |
 | `ScanImage` | Raw RGBA buffer used by the core |
-| `decodeScanImage` / `encodePng` | Bridge to Flutter's image codec |
+| `decodeScanImage` / `encodePng` / `encodeJpeg` | Codec helpers |
 
 ## Limitations
 
-- Output is PNG, because PNG is the only format Flutter's engine can encode
-  without another package.
 - Detection assumes a bright page on a darker background, which covers the
   usual photo of a lab report. Complex scenes need manual corners.
 - Very large photos are scaled down to `maxOutputDimension` before processing.
+- The JPEG encoder is baseline (no progressive mode, no restart markers); it
+  is interoperable, which is all a scanner needs.
 
 ## Example
 
@@ -115,4 +139,4 @@ A small runnable example with a bundled sample photo lives in
 
 ## License
 
-MIT Ã¢â‚¬â€ see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

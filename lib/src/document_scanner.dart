@@ -6,6 +6,7 @@ import 'edge_detection.dart';
 import 'enhance.dart';
 import 'geometry.dart';
 import 'image_codec.dart';
+import 'jpeg_encoder.dart';
 import 'perspective.dart';
 import 'scan_image.dart';
 
@@ -29,22 +30,37 @@ class ScanResult {
   final bool edgesDetected;
 }
 
+/// The encoded file format returned by [DocumentScanner.processToBytes].
+enum ScanOutputFormat {
+  /// Picks PNG for [ScanFilter.blackWhite] (a binary page compresses far
+  /// better losslessly) and JPEG for the other filters.
+  auto,
+
+  /// Lossless, but large for colour photos.
+  png,
+
+  /// Lossy and much smaller; the usual choice for colour documents.
+  jpeg,
+}
+
 /// Finds the document in a photo, flattens it and improves its readability.
 ///
 /// Everything runs on plain pixel buffers; there is no dependency on Google
 /// services, native libraries or platform channels, so the same logic works on
 /// every device.
 ///
-/// [processBytes] and [processToPng] run the pixel pipeline on a background
-/// isolate through Flutter's `compute`, so the UI stays responsive for large
-/// photos. On the web, where isolates do not exist, the work runs on the main
-/// isolate.
+/// [processBytes], [processToBytes] and [processToPng] run the pixel pipeline
+/// on a background isolate through Flutter's `compute`, so the UI stays
+/// responsive for large photos. On the web, where isolates do not exist, the
+/// work runs on the main isolate.
 class DocumentScanner {
   /// Creates a scanner with the given defaults.
   const DocumentScanner({
     this.edgeOptions = const EdgeDetectionOptions(),
     this.maxOutputDimension = 2000,
     this.defaultFilter = ScanFilter.enhancedColor,
+    this.outputFormat = ScanOutputFormat.auto,
+    this.jpegQuality = 85,
   });
 
   /// Detection tuning used when no manual corners are supplied.
@@ -55,6 +71,12 @@ class DocumentScanner {
 
   /// Filter applied when the caller does not pass one.
   final ScanFilter defaultFilter;
+
+  /// Format used by [processToBytes] when the caller does not pass one.
+  final ScanOutputFormat outputFormat;
+
+  /// JPEG quality (1-100) used when the caller does not pass one.
+  final int jpegQuality;
 
   /// Processes a raw image synchronously on the calling isolate.
   ///
@@ -103,6 +125,70 @@ class DocumentScanner {
     );
   }
 
+  /// Decodes [input], processes it and returns encoded bytes in [format]
+  /// (or [outputFormat] when omitted).
+  ///
+  /// With the default [ScanOutputFormat.auto] a colour or grayscale page is
+  /// encoded as JPEG (several times smaller than PNG), while a
+  /// [ScanFilter.blackWhite] page stays PNG because binary images compress far
+  /// better losslessly. Pass `format: ScanOutputFormat.png` for a lossless
+  /// result, and `quality` (1-100) to override [jpegQuality].
+  Future<Uint8List> processToBytes(
+    Uint8List input, {
+    DocumentQuad? manualQuad,
+    ScanFilter? filter,
+    ScanOutputFormat? format,
+    int? quality,
+  }) async {
+    final chosenFormat = format ?? outputFormat;
+    final chosenFilter = filter ?? defaultFilter;
+    final source = await decodeScanImage(input);
+    final request = _ProcessRequest(
+      source: source,
+      manualQuad: manualQuad,
+      filter: filter,
+      edgeOptions: edgeOptions,
+      maxOutputDimension: maxOutputDimension,
+      defaultFilter: defaultFilter,
+    );
+    if (_usesJpeg(chosenFormat, chosenFilter)) {
+      return compute(
+        _processJpegInBackground,
+        _JpegRequest(request, (quality ?? jpegQuality).clamp(1, 100)),
+      );
+    }
+    final result = await compute(_processInBackground, request);
+    return encodePng(result.image);
+  }
+
+  /// Encodes an already processed [image] using the same format rules as
+  /// [processToBytes].
+  ///
+  /// Useful when the caller wants both the [ScanResult] (for example its
+  /// `edgesDetected` flag) and the encoded file.
+  Future<Uint8List> encodeImage(
+    ScanImage image, {
+    ScanFilter? filter,
+    ScanOutputFormat? format,
+    int? quality,
+  }) async {
+    final chosenFormat = format ?? outputFormat;
+    final chosenFilter = filter ?? defaultFilter;
+    if (_usesJpeg(chosenFormat, chosenFilter)) {
+      return encodeJpeg(
+        image,
+        quality: (quality ?? jpegQuality).clamp(1, 100),
+      );
+    }
+    return encodePng(image);
+  }
+
+  /// Whether [format] means JPEG for the given [filter].
+  bool _usesJpeg(ScanOutputFormat format, ScanFilter filter) {
+    return format == ScanOutputFormat.jpeg ||
+        (format == ScanOutputFormat.auto && filter != ScanFilter.blackWhite);
+  }
+
   /// Decodes [input], processes it and returns a PNG.
   Future<Uint8List> processToPng(
     Uint8List input, {
@@ -137,8 +223,21 @@ class _ProcessRequest {
   final ScanFilter defaultFilter;
 }
 
+/// The data needed to process and JPEG-encode one image off the main isolate.
+class _JpegRequest {
+  const _JpegRequest(this.request, this.quality);
+
+  final _ProcessRequest request;
+  final int quality;
+}
+
 /// Entry point for `compute`; must be a top-level function.
 ScanResult _processInBackground(_ProcessRequest request) => _process(request);
+
+/// Runs the pipeline and JPEG-encodes the result; top-level for `compute`.
+Uint8List _processJpegInBackground(_JpegRequest request) {
+  return encodeJpeg(_process(request.request).image, quality: request.quality);
+}
 
 /// Runs detect, flatten and enhance for one request.
 ScanResult _process(_ProcessRequest request) {

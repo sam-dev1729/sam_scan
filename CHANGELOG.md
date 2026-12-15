@@ -1,3 +1,13 @@
+## 0.2.0
+
+- Add a pure-Dart baseline JPEG encoder (`encodeJpeg`) with adjustable quality.
+- Add `DocumentScanner.processToBytes` and `ScanOutputFormat` (`auto`, `png`,
+  `jpeg`). The default `auto` encodes colour and grayscale pages as JPEG and
+  keeps black-and-white pages as PNG.
+- Add `DocumentScanner.encodeImage` for callers that already have a
+  `ScanResult`.
+- Add CI and automated pub.dev publishing workflows.
+
 ## 0.1.0
 
 - Initial release.
