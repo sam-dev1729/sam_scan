@@ -1,0 +1,25 @@
+name: Publish to pub.dev
+
+# Automated publishing only works when triggered by a pushed git tag whose
+# name matches the tag pattern configured on pub.dev (here: v{{version}}).
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish sam_scan
+    permissions:
+      id-token: write # Required for authentication using OIDC
+    # The reusable workflow from dart-lang validates the package, builds the
+    # archive and publishes it. Set use-flutter to true: this is a Flutter
+    # package, so the publish steps need the Flutter SDK.
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      # Must match the environment required in the pub.dev admin settings.
+      environment: pub.dev
+      use-flutter: true
