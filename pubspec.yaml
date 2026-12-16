@@ -1,4 +1,4 @@
-﻿name: sam_scan
+name: sam_scan
 description: >-
   Dependency-free document scanning for Flutter: detects the page in a photo,
   flattens perspective, removes shadows and enhances the image.
