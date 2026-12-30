@@ -205,4 +205,87 @@ void main() {
       expect(result.edgesDetected, isTrue);
     });
   });
+
+  group('quality improvements', () {
+    const page = DocumentQuad(
+      ScanPoint(60, 40),
+      ScanPoint(240, 40),
+      ScanPoint(240, 180),
+      ScanPoint(60, 180),
+    );
+
+    test('warping the full image reproduces the source pixels', () {
+      final image = syntheticPage();
+
+      final flat = warpPerspective(image, DocumentQuad.fullImage(image));
+
+      expect(flat.width, image.width);
+      expect(flat.height, image.height);
+      for (var i = 0; i < image.pixels.length; i += 4) {
+        expect((image.pixels[i] - flat.pixels[i]).abs(), lessThanOrEqualTo(1));
+      }
+    });
+
+    test('black-and-white keeps text readable under a shadow', () {
+      final image = syntheticPage();
+      for (var y = 0; y < image.height; y++) {
+        for (var x = image.width ~/ 2; x < image.width; x++) {
+          final i = image.indexOf(x, y);
+          for (var c = 0; c < 3; c++) {
+            image.pixels[i + c] = (image.pixels[i + c] * 0.55).round();
+          }
+        }
+      }
+
+      final flat = warpPerspective(image, page);
+      final result = enhanceImage(flat, ScanFilter.blackWhite);
+
+      var textDark = 0;
+      var textTotal = 0;
+      for (var y = 8; y < 12; y++) {
+        for (var x = 20; x < flat.width - 20; x++) {
+          textTotal++;
+          if (result.luminanceAt(x, y) < 128) textDark++;
+        }
+      }
+      expect(textDark / textTotal, greaterThan(0.6));
+
+      var paperDark = 0;
+      var paperTotal = 0;
+      for (var y = 1; y < 6; y++) {
+        for (var x = 20; x < flat.width - 20; x++) {
+          paperTotal++;
+          if (result.luminanceAt(x, y) < 128) paperDark++;
+        }
+      }
+      expect(paperDark / paperTotal, lessThan(0.05));
+    });
+
+    test('enhanced colour removes a colour cast from the paper', () {
+      final image = syntheticPage();
+      for (var i = 0; i < image.pixels.length; i += 4) {
+        image.pixels[i + 2] = (image.pixels[i + 2] * 0.7).round();
+      }
+
+      final flat = warpPerspective(image, page);
+      final result = enhanceImage(flat, ScanFilter.enhancedColor);
+
+      final i = result.indexOf(40, 3);
+      expect(result.pixels[i], greaterThan(220));
+      expect(result.pixels[i + 1], greaterThan(220));
+      expect(result.pixels[i + 2], greaterThan(220));
+      expect((result.pixels[i] - result.pixels[i + 2]).abs(), lessThan(20));
+    });
+
+    test('enhanced colour keeps dark text on a bright page', () {
+      final flat = warpPerspective(syntheticPage(), page);
+      final result = enhanceImage(flat, ScanFilter.enhancedColor);
+
+      final text = result.luminanceAt(60, 9);
+      final paper = result.luminanceAt(40, 3);
+
+      expect(text, lessThan(120));
+      expect(paper, greaterThan(200));
+    });
+  });
 }

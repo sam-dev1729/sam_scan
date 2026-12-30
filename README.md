@@ -11,10 +11,14 @@ produced by a small encoder written in pure Dart.
 ## What it does
 
 1. **Detect** the document area in a photo.
-2. **Flatten** the perspective into a straight page.
+2. **Flatten** the perspective into a straight page using bicubic
+   (Catmull-Rom) sampling; strongly reduced outputs are box-prefiltered to
+   avoid aliasing thin text away.
 3. **Enhance** the page: removes uneven lighting and shadows, stretches
-   contrast, and offers three looks — enhanced colour, grayscale and
-   black-and-white for text.
+   contrast, and offers three looks â€” enhanced colour, grayscale and
+   black-and-white for text. Black-and-white uses Sauvola's adaptive local
+   threshold, colour removes colour casts per channel, and sharpening only
+   touches real edges so flat areas do not gain noise.
 4. **Encode** a compact result: JPEG out of the box, PNG when losslessness is
    the better trade-off.
 
@@ -26,7 +30,7 @@ corner adjustment.
 
 ```yaml
 dependencies:
-  sam_scan: ^0.2.0
+  sam_scan: ^0.3.0
 ```
 
 ## Quick start
@@ -71,8 +75,8 @@ isolates do not exist, it runs on the main isolate).
 
 `processToBytes` uses `ScanOutputFormat.auto` by default:
 
-- `enhancedColor` and `grayscale` → **JPEG** (quality 85 by default).
-- `blackWhite` → **PNG**, because a binary page compresses far better
+- `enhancedColor` and `grayscale` â†’ **JPEG** (quality 85 by default).
+- `blackWhite` â†’ **PNG**, because a binary page compresses far better
   losslessly.
 
 ```dart
@@ -139,4 +143,4 @@ A small runnable example with a bundled sample photo lives in
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT â€” see [LICENSE](LICENSE).

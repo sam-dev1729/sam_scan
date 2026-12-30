@@ -1,3 +1,13 @@
+## 0.3.0
+
+- Perspective warp now samples with Catmull-Rom bicubic interpolation and
+  fixes a half-pixel shift, so text stays crisper after flattening.
+- Strongly reduced outputs are box-prefiltered to avoid aliasing.
+- Black-and-white mode now uses Sauvola's adaptive threshold based on the local
+  mean and contrast.
+- Enhanced colour removes colour casts per channel, and sharpening only
+  touches real edges with a capped amount.
+
 ## 0.2.0
 
 - Add a pure-Dart baseline JPEG encoder (`encodeJpeg`) with adjustable quality.
